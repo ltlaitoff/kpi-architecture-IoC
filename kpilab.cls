@@ -112,6 +112,7 @@
 % Base packages
 \RequirePackage{amsmath}				% For math
 \RequirePackage{unicode-math}			% For math
+\usepackage{csquotes}					% For quotes
 
 \RequirePackage{graphicx}				% For images
 \graphicspath{{images/}{images/}} 		% Images folder is `./images/`

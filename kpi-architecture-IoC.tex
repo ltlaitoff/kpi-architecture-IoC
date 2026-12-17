@@ -1,32 +1,132 @@
 \documentclass{kpilab}
 
-\worktype{Лабораторна робота №}
-\coursename{}
-\worktitle{}
+\worktype{Доповідь}
+\coursename{Розроблення проблемно-орієнтованих та сервісно-орієнтованих систем}
+\worktitle{Inversion of Control, Dependency injection та Dependency Inversion
+Principle}
 \author{студент групи ІМ-61мн\\ Іван ЩЕДРОВСЬКИЙ}
-\supervisor{Старший викладач кафедри ОТ \\ ..}
+\supervisor{Старший викладач кафедри ОТ \\ Тимур ШЕМСЕДІНОВ}
 \cityyear{Київ 2026}
 
 \begin{document}
 
 \maketitle
 
-%\stepcounter{section} % To set section number to 1
-\section{Centered big title}
-\subsection{Sub1}
+\stepcounter{section} % To set section number to 1
+% \section{Centered big title}
+
+\subsection{Визначення Inversion of Control}
+
+Inversion of Control --- це принцип проєктування, при якому контроль за ходом
+виконання програми передається фреймворку, який далі сам викликає наші методи. 
+
+Також цей феномен відомий як Hollywood Principle -- \enquote{Don't call us,
+we'll call you}~\cite{fowlerBlikiInversionControl}.
+
+Наприклад, розглянемо код який запитує у користувача якусь інформацію. Ми можемо
+написати його як показано на~\autoref{lst:ioc-not-inverted}.
+
+\begin{listing}[H]
+	\caption{Програма без інверсію контролю}
+	\label{lst:ioc-not-inverted}
+	\begin{minted}{Go}
+scanner := bufio.NewScanner(os.Stdin)
+
+fmt.Println("What is your name?")
+scanner.Scan()
+processName(scanner.Text())
+
+fmt.Println("What is your quest?")
+scanner.Scan()
+processQuest(scanner.Text())
+	\end{minted}
+\end{listing}
+
+Але далі ми захочемо створювати якесь вікно в якому користувач зможе вводити
+інформацію. Для цього, наприклад, використаємо fyne, що показано
+на~\autoref{lst:ioc-inverted}. Тепер ми передаємол в фреймворк фукнції, яка
+необхідно викликати, а він буде сам їх викликати коли це потрібно.
+
+\begin{listing}[H]
+	\caption{Програма з інверсію контролю}
+	\label{lst:ioc-inverted}
+	\begin{minted}{Go}
+w := app.New().NewWindow("IoC")
+
+name := widget.NewEntry()
+name.OnSubmitted = processName
+
+quest := widget.NewEntry()
+quest.OnSubmitted = processQuest
+
+w.SetContent(container.NewVBox(
+	widget.NewLabel("What is your name?"), name,
+	widget.NewLabel("What is your quest?"), quest,
+))
+w.ShowAndRun()	
+\end{minted}
+\end{listing}
+
+Таким чином ми отримуємо інверсію керування - фреймворк викликає нас замість
+того, щоб ми викликали його.
+
+Інверсія керування є ключовою частиною відмінності бібліотеки та фреймворку.
+
+Бібліотека це, по суті, набір функцій які ми можемо викликати. Кожен виклик
+виконує деяку роботу та повертає результат.
+
+Важливою характеристикою фреймворку є те, що методи, визначені користувачем для
+його налаштування, часто викликаються з самого фреймворку, а не з коду
+користувацького застосунку~\cite{johnsonDesigningReusableClasses2001}.
+
+Ми можемо передавати код в фреймворк через, наприклад, замикання або через
+підписку на події. Ці підходи гарно працюють для одночних сценаріїв, а якщо нам
+необхідно об'єднати декілька, то фреймворк може визначити інтерфейс, який
+клієнтський код повинен реалізувати для відповідних
+викликів~\cite{fowlerBlikiInversionControl}.
+
+Фреймворк часто відіграє роль основної програми в координації та визначенні
+послідовності дій застосунку~\cite{johnsonDesigningReusableClasses2001}.
+
+Приклад реалізації інтерфейсу показаний на~\autoref{lst:ioc-implement-interface}.
+
+\begin{listing}[H]
+	\caption{Приклад реалізації інтерфейсу}
+	\label{lst:ioc-implement-interface}
+	\begin{minted}{Go}
+type HelloHandler struct{}
+
+func (HelloHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	fmt.Fprint(w, "Hello!")
+}
+
+func main() {
+	mux := http.NewServeMux()
+	mux.Handle("/hello", HelloHandler{})
+	http.ListenAndServe(":8080", mux)
+}
+\end{minted}
+\end{listing}
+
+
+\subsection{Визначення Dependency Injection}
+
+
+
+\subsection{}
 
 % \begin{itemize}
 % 	\item first;
 % 	\item second;
 % 	\item third.
 % \end{itemize}
-
-\subsection{Sub2}
-
-Some text
-
-\subsection{Sub3}
-
+%
+% \subsection{Sub2}
+%
+% Some text
+%
+% \subsection{Sub3}
+%
 % На~\autoref{fig:fig-example} показано ... .
 %
 % \begin{figure}[H]
