@@ -1,6 +1,4 @@
 \documentclass{kpilab}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning}
 
 \worktype{Доповідь}
 \coursename{Розроблення проблемно-орієнтованих та сервісно-орієнтованих систем}
@@ -575,6 +573,12 @@ func assembler() {
 В тому числі нічого нам не заважає використати ServiceLocator разом з
 Dependency Injection~\cite{fowlerInversionControlContainers}.
 
+Ми також можемо думати про Service Locator як про Dependency Lookup, тобто
+таблицю пошуку залежностей. По аналогії, це як працюють імпорти. Коли ми пишемо
+в JavaScript require, ми звертаємось до великої таблиці всіх залежностей яка
+поверне нам необхідну нам
+бібліотеку~\cite{timurshemsedinovInversionControlDependency2018}.
+
 Деякі автори вважають паттерн Service Locator анти-паттерном та закликають
 уникати його використання.
 
@@ -584,63 +588,94 @@ Dependency Injection~\cite{fowlerInversionControlContainers}.
 ускладнює підтримку коду, оскільки ми можемо не зрозуміти, що внесли зміну, яка
 щось зламає~\cite{seemannServiceLocatorAntiPattern}.
 
+\subsection{Dependency Inversion Principle}
 
+Принцип інверсії залежностей має схожу назву на Інверсію контрою та
+впровадження залежностей, а тому його досить просто переплутати з ними.
 
+Перед тим, як говорити про інверсію залежностей потрібно згадати два важливих
+терміни --- coupling та cohesion.
 
+Cohesion, або зв'язність, відображає ступінь, до якої частина кодової бази
+утворює логічно єдину атомарну одиницю. Зв'язність можна визначити, наприклад,
+як кількість з'єднань всередині деякого кодового блоку.
 
+Coupling, або зв'язок, з іншого боку, відображає ступінь незалежності окремого
+блоку від інших. Іншими словами, це кількість зв'язків між двома або більше
+блоками. Чим менше число, тим нижчий
+зв'язок.
 
+В ідеальному варіанті ми повинні мати високу зв'язність елементів всередині
+модулю, та низьку кількість зв'язків між модулями --- \enquote{Low coupling,
+high cohesion}~\cite{khorikovCohesionCouplingDifference2015}. 
 
+На~\autoref{fig:coupling-cohesion} показані всі 4 можливі
+варіанти.
 
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{coupling-cohesion.jpg}
+	\caption{Зв'язність та зв'язки~\cite{SlicesSegmentsFeatureSliced}}
+	\label{fig:coupling-cohesion}
+\end{figure}
 
+Принцип інверсії залежностей має дві частини:
+\begin{itemize}
+	\item модулі високого рівня не повинні залежати від модулів низького рівня.
+		Обидва повинні залежати від абстракцій;
+	\item абстракції не повинні залежати від деталей. Деталі повинні залежати
+		від абстракцій.
+\end{itemize}
 
+Як аналогію про високу кількість зв'язків між елементами, та залежність модулів
+високого рівня від модулів низького, можна навести ситуацію коли, наприклад,
+щоб увімкнути настільну лампу нам потрібно було б прорізати стіну, знайти
+електричні дроти, зняти з них ізоляцію та припаяти лампу безпосередньо до
+електропроводки будинку. Висока кількість зв'язків вказує на те, що у нас
+відсутній гарний інтерфейс для взаємодії.
 
+Натомість щоб так не робити, ми можемо використати розетку. Крім того, до неї
+можна підключити не тільки лампу, а і комп'ютери, пилососи та інші пристрої. В
+такій ситуації у нас є один гарний інтерфейс через який ми можемо створити один
+зв'язок.
 
+Замість того, щоб працювати з набором класів, які жорстко з’єднані(мають велику
+кількість зв'язків, coupling) один з одним, ми хочемо працювати зі стандартним
+інтерфейсом. Крім того, ми хочемо забезпечити можливість замінити реалізацію,
+не порушуючи очікувань цього інтерфейсу, відповідно до принципу заміщення
+Лісков, LSP.
 
+Інший спосіб розглядати DIP – це сказати, що політика (високого рівня) не
+повинна залежати від деталей (реалізації), але деталі повинні залежати від
+політики. Політика вищого рівня повинна визначати абстракцію, до якої вона
+звертатиметься, де деяка детальна реалізація виконує запитувану
+дію~\cite{baileyDIisNOTsameDIP}.
 
+На~\autoref{fig:dip-example} показаний приклад інверсії залежностей.
 
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{DIP.png}
+	\caption{Приклад впровадження інверсії залежностей~\cite{klodrDIPLayersPattern}}
+	\label{fig:dip-example}
+\end{figure}
 
+\subsection{Висновки}
 
+В цій доповіді було розглянуто принцип Inversion of Control, його часткові
+випадки Dependency Injection та Service Locator, а також Dependency Inversion
+Principle.
 
+Inversion of Control описує загальний принцип, коли керування викликами
+передається фреймворку чи контейнеру. 
 
-% \begin{itemize}
-% 	\item first;
-% 	\item second;
-% 	\item third.
-% \end{itemize}
-%
-% \subsection{Sub2}
-%
-% Some text
-%
-% \subsection{Sub3}
-%
-% На~\autoref{fig:fig-example} показано ... .
-%
-% \begin{figure}[H]
-% 	\centering
-% 	\includegraphics[scale=1]{filename}
-% 	\caption{Example}
-% 	\label{fig:fig-example}
-% \end{figure}
-%
-% Код показаний на~\autoref{lst:lst-example}.
-%
-% \begin{listing}[H]
-% 	\caption{Example}
-% 	\label{lst:lst-example}
-% 	\begin{minted}{python}
-% X = X / 255
-% 	\end{minted}
-% \end{listing}
-%
-% \begin{dstutable}{Table name}{ta:labelname}{|l|L|A{1.5}|p{2.5cm}|A{0.5}|}
-% 	Header & Header & Header \\
-% 	Row & Row & Row \\ \hline
-% 	Row & Row & Row \\ \hline
-% 	Row & Row & Row \\ \hline
-% 	Row & Row & Row \\ \hline
-% 	Row & Row & Row \\ \hline
-% \end{dstutable}
+Dependency Inversion Principle описує від чого повинен залежати об'єкт, а
+Dependency Injection це частковий випадок Inversion of Control який говорить
+яким чином передавати залежності. 
+
+Всі ці підходи працюють та доповнюють один одного. Наприклад, інверсія
+залежностей гарно доповнює впровадження оскільки говорить що потрібно
+впроваджувати і чому.
 
 % End
 \newpage

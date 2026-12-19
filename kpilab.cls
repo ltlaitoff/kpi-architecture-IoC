@@ -47,6 +47,7 @@
 % На~\autoref{fig:labelname} показано ... .
 % \begin{figure}[H]
 % 	\centering
+% 	\includegraphics[width=\textwidth]{filename}
 % 	\includegraphics[scale=0.8]{filename}
 % 	\caption{Image title}
 % 	\label{fig:labelname}
@@ -113,6 +114,10 @@
 \RequirePackage{amsmath}				% For math
 \RequirePackage{unicode-math}			% For math
 \usepackage{csquotes}					% For quotes
+\usepackage{xurl}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
 
 \RequirePackage{graphicx}				% For images
 \graphicspath{{images/}{images/}} 		% Images folder is `./images/`
