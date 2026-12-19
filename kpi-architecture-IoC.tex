@@ -1,4 +1,6 @@
 \documentclass{kpilab}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
 
 \worktype{Доповідь}
 \coursename{Розроблення проблемно-орієнтованих та сервісно-орієнтованих систем}
@@ -15,11 +17,10 @@ Principle}
 \stepcounter{section} % To set section number to 1
 % \section{Centered big title}
 
-\subsection{Визначення Inversion of Control}
+\subsection{Інверсія контролю}
 
 Inversion of Control --- це принцип проєктування, при якому контроль за ходом
 виконання програми передається фреймворку, який далі сам викликає наші методи. 
-
 Також цей феномен відомий як Hollywood Principle -- \enquote{Don't call us,
 we'll call you}~\cite{fowlerBlikiInversionControl}.
 
@@ -109,11 +110,499 @@ func main() {
 \end{listing}
 
 
-\subsection{Визначення Dependency Injection}
+
+\subsection{Специфічний стиль інверсії контролю}
+
+Для розуміння впровадження залежностей представимо, що ми створюємо примітивну
+систему для пошуку книг, яка включає в себе сутність книги \enquote{Book},
+сховище в якому буде зберігатись інформація про всі книги \enquote{BookStorage}
+та систему для пошуку книг \enquote{BookLister}. Система для пошуку буде включати в себе
+один простий метод \enquote{findByAuthor}.
+
+Для пошуку книг лістеру потрібно мати якесь сховище, а тому він буде створювати
+нове прямо при ініціалізації.
+
+Приклад коду для такої системи показаний на~\autoref{lst:di-base}.
+
+\begin{listing}[H]
+	\caption{Визначення головних сутностей}
+	\label{lst:di-base}
+	\begin{minted}{Go}
+type Book struct {
+	...
+	author string
+}
+
+type BookStorage interface{
+	findAll() []Book
+}
+
+type BookLister struct {
+	storage BookStorage
+}
+
+func BookListerNew() BookLister {
+	return BookLister{
+		storage: ColonBookStorageNew("storage.csv"),
+	}
+}
+
+func (l BookLister) findByAuthor(author string) []Book {
+	var allBooks []Book = l.storage.findAll()
+	result := make([]Book, 0)
+
+	for _, book := range allBooks {
+		if book.author == author {
+			result = append(result, book)
+		}
+	}
+
+	return result
+}
+	\end{minted}
+\end{listing}
+
+Для кращого розуміння системи візуально представимо всі можливі залежності між
+об'єктами, що показано на~\autoref{fig:naive-dependencies}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    class/.style={draw, minimum width=3.2cm, minimum height=1cm,
+                  align=center, font=\small},
+    dep/.style={dashed, -{Straight Barb[length=3mm]}},
+    realize/.style={dashed, -{Triangle[open, length=4mm, width=4mm]}}
+]
+    \node[class] (lister) {BookLister};
+    \node[class, right=4cm of lister] (storage)
+        {\guillemotleft interface\guillemotright\\ \textbf{BookStorage}};
+    \node[class, below=2cm of storage] (impl) {BookStorageImpl};
+
+    \draw[dep] (lister) -- (storage);
+    \draw[dep] (lister.south) |- (impl.west)
+        node[near end, above] {\guillemotleft creates\guillemotright};
+    \draw[realize] (impl) -- (storage);
+\end{tikzpicture}
+
+\caption{Залежності при створенні реалізації всередині конструктора}
+\label{fig:naive-dependencies}
+\end{figure}
+
+Така система буде працювати, після реалізації всіх методів, але вона має велику
+проблему -- що, якщо інший користувач  захоче використати  інше сховище для
+інформації? Звичайно, користувач може змінити внутрішню реалізацію
+\enquote{BookLister}, але що, якщо користувач хоче створити декілька лістерів
+одночасно які будуть працювати з різними сховищами? Або ж захоче перемикати
+сховище під час виконання?
+
+Головна проблема полягає в тому, як можна побачити
+на~\autoref{fig:naive-dependencies}, що \enquote{BookLister} залежить від
+інтерфейсу сховища та від його реалізації одночасно, а тому ми не можемо
+змінювати реалізацію.
+
+Така ситуація називається \enquote{Plugin}. Реалізація сховища не підключається
+до програми під час компіляції оскільки ми не знаємо яке саме сховище захоче
+використовувати користувач. Натомість лістер буде працювати з будь-якою
+реалізацією сховища, а ця реалізація буде підключатись потім, поза контролем
+самого лістера. Проблема як раз полягає в тому, як зробити так, щоб лістер
+нічого не знав про реалізацію, але все ще міг звертатись до її екземпляра, щоб
+виконувати свою роботу.
+
+Звичайна інверсія контролю включає в себе всі можливі ситуації коли головний
+контроль виконання передається системі, яка далі викликає все що потрібно. Для
+нашої ситуації інверсія полягає в тому, як буде відбуватись пошук реалізації
+плагіна. Це досягається коли всі користувачі плагіну дотримуються певної
+допомовленості, а окремий модуль-збирач, assembler, буде підставляти необхідну
+реалізацію на основні заданих конфігурацій.
+
+Такому паттерну необхідна точніша назва, оскільки інверсія контролю є дуже
+загальною, а тому Мартін Фаулер назвав його Dependency Injection, впровадження
+залежностей~\cite{fowlerInversionControlContainers}.
+
+Для вирішення цієї проблеми також можна використати і інших підхід - Service
+Locator, або ж комбінацію Dependency Injection та Service Locator.
+
+\subsection{Форми впровадження залежностей}
+
+Базова ідея Dependency Injection полягає в наявності незалежного об'єкта,
+асемблера, який буде визначати значення для поля в лістері на основі підходящої
+імплементації для сховища, що відповідає діаграмі, яка показана
+на~\autoref{fig:di-assembler}. Асемблер може бути представлений як в вигляді
+звичайного коду, так і як окрема система яка створює об'єкти на основі заданих
+конфігурацій~\cite{fowlerInversionControlContainers}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    class/.style={draw, minimum width=3.2cm, minimum height=1cm,
+                  align=center, font=\small},
+    dep/.style={dashed, -{Straight Barb[length=3mm]}},
+    realize/.style={dashed, -{Triangle[open, length=4mm, width=4mm]}}
+]
+    \node[class] (lister) {BookLister};
+    \node[class, right=3.5cm of lister] (storage)
+        {\guillemotleft interface\guillemotright\\ \textbf{BookStorage}};
+    \node[class, below=2cm of storage] (impl) {BookStorageImpl};
+    \node[class, right=3.5cm of impl] (assembler) {Assembler};
+
+    \draw[dep] (lister) -- (storage);
+    \draw[realize] (impl) -- (storage);
+    \draw[dep] (assembler) -- (impl)
+        node[midway, above] {\guillemotleft creates\guillemotright};
+    \draw[dep] (assembler.north) |- (storage.east);
+    \draw[dep] (assembler.south) to[out=-90, in=-90, looseness=0.7] (lister.south);
+\end{tikzpicture}
+
+\caption{Залежності при використанні асемблера}
+\label{fig:di-assembler}
+\end{figure}
+
+Існує три основні стилі впровадження залежностей:
+\begin{itemize}
+	\item \enquote{Constructor Injection}, який відповідає типу 3 Inversion of Control;
+	\item \enquote{Setter Injection}, який відповідає типу 2 Inversion of Control;
+	\item \enquote{Interface Injection}, який відповідає типу 1 Inversion of Control.
+\end{itemize}
 
 
 
-\subsection{}
+\subsubsection{Constructor Injection}
+
+В \enquote{Constructor Injection} залежності передаються напрямку в конструктори. 
+Змінений код, з урахуванням впровадження залежностей, показано на~\autoref{lst:di-constructor}.
+
+\begin{listing}[H]
+	\caption{Впровадження залежностей через конструктор}
+	\label{lst:di-constructor}
+	\begin{minted}{Go}
+type ColonBookStorage struct {
+	filename string
+}
+func (s ColonBookStorage) findAll() []Book {...}
+
+func ColonBookStorageNew(filename string) ColonBookStorage {
+	return ColonBookStorage{filename: filename}
+}
+
+type BookLister struct {
+	storage BookStorage
+}
+
+func BookListerNew(storage BookStorage) BookLister {
+	return BookLister{storage: storage}
+}
+
+func assembler() {
+	storage := ColonBookStorageNew("storage.csv")
+	lister := BookListerNew(storage)
+	
+	...
+}
+	\end{minted}
+\end{listing}
+
+Як можна побачити з~\autoref{lst:di-constructor}, тепер лістер залежить тільки
+від інтерфейсу \enquote{BookStorage}, а реалізація передається як параметр в
+фукнцію-конструктор. Те саме стосується конструктора
+\enquote{ColonBookStorage}, в який передається назва файлу.
+
+Асемблер представлений у вигляді фукнції, яка створює та передає сутності, але
+він може бути замінений на фреймворк або іншу систему, яка буде це робити
+автоматично.
+
+Із плюсів \enquote{Constructor Injection} можна відмітити:
+\begin{itemize}
+	\item цей підхід простий в реалізації та розумінні;
+	\item створений об'єкт відразу готовий до використання;
+	\item розробнику складніше забути про встановлення залежностей, оскільки
+		вони є обов'язковими при в конструкторі~\cite{fowlerInversionControlContainers}.
+\end{itemize}
+
+Із мінусів:
+\begin{itemize}
+	\item при такому підході ми не можемо змінити сховище на льоту, а тому нам
+		потрібно буде створювати нові екземпляри і сховища, і лістера;
+	\item велика кількість параметрів конструктора може зробити його
+		громіздким, особиво якщо мова програмування не підтримує передачі
+		параметрів за ключами~\cite{fowlerInversionControlContainers}.
+\end{itemize}
+
+
+
+
+
+\subsubsection{Setter Injection}
+
+В \enquote{Setter  Injection} залежності впроваджуться через додаткові методи-сеттери.
+Змінений код, з урахуванням впровадження залежностей, показано на~\autoref{lst:di-setter}.
+
+\begin{listing}[H]
+	\caption{Впровадження залежностей через сеттери}
+	\label{lst:di-setter}
+	\begin{minted}{Go}
+type ColonBookStorage struct {
+	filename string
+}
+func (s ColonBookStorage) findAll() []Book {...}
+func (s *ColonBookStorage) setFilename(filename string) { 
+	s.filename = filename 
+}
+
+type BookLister struct {
+	storage BookStorage
+}
+func (l *BookLister) setStorage(storage BookStorage) {
+	l.storage = storage
+}
+
+func assembler() {
+	storage := ColonBookStorage{}
+	storage.setFilename("storage.csv")
+
+	lister := BookLister{}
+	lister.setStorage(storage)
+	
+	...
+}
+	\end{minted}
+\end{listing}
+
+Як можна побачити з~\autoref{lst:di-setter}, лістер залежить тільки від
+інтерфейсу \enquote{BookStorage}. Значення для назви файлу та значення для
+сховища встановлюються окремо від ініціалізації об'єктів через виклики
+додаткових методів~\cite{fowlerInversionControlContainers}.
+
+Із плюсів \enquote{Setter Injection} можна відмітити:
+\begin{itemize}
+	\item якщо внутрішня логіка системи написана чисто, тобто не кешує і не
+		дублює інформацію зі сховища, то в такій системі можливо замінювати
+		залежності під час виконання;
+	\item сеттер має назву, а тому зрозуміло який параметр передається, на відміну 
+		від параметрів конструктора які відрізняються лише позицією;
+	\item при великій кількості пераметрів використання сеттерів дозволяє
+		уникнути громіздкого конструктора.
+\end{itemize}
+
+Із мінусів:
+\begin{itemize}
+	\item початковий стан об'єкту не готовий до використання відразу, оскільки
+		у ньому немає необхідної інформації для його роботи. Розробнику
+		необхідно знати про ці параметри та не забути їх поставити. При великій
+		кількості параметрів такий підхід може привести до багів в поведінці
+		робота, які складно відловити~\cite{fowlerInversionControlContainers}; 
+	\item через сеттер залежніть не можна зробити незмінною без додаткової логіки.
+\end{itemize}
+
+
+
+
+\subsubsection{Interface Injection}
+
+В \enquote{Interface Injection} залежності впроваджуться через створення 
+нових інтерфейсів, які будуть використовуватись для впровадження.
+Змінений код, з урахуванням впровадження залежностей, показано на~\autoref{lst:di-interface}.
+
+\begin{listing}[H]
+	\caption{Впровадження залежностей через інтерфейси}
+	\label{lst:di-interface}
+	\begin{minted}{Go}
+type InjectBookStorage interface {
+	injectStorage(storage BookStorage);
+}
+type InjectStorageFilename interface {
+	injectFilename(filename string);
+}
+
+type ColonBookStorage struct {
+	filename string
+}
+func (s ColonBookStorage) findAll() []Book {...}
+func (s *ColonBookStorage) injectFilename(filename string) {
+	s.filename = filename
+}
+
+type BookLister struct {
+	storage BookStorage
+}
+func (l *BookLister) injectStorage(storage BookStorage) {
+	l.storage = storage
+}
+
+func assembler() {
+	storage := ColonBookStorage{}
+	storage.injectFilename("storage.csv")
+
+	lister := BookLister{}
+	lister.injectStorage(storage)
+	
+	...
+}
+	\end{minted}
+\end{listing}
+
+Цей підхід схожий на сеттери, але має декілька важливих відмінностей. В мовах
+програмування, де інтерфейси імплеменуються явно ми можемо чітко зрозуміти які
+саме інжектори має деякий клас. Використання інтерфейсів гарантує, що всі
+класи, які повинні впроваджувати якусь залежність, будуть мати один і той самий
+метод для цього. Далі на основі цього можна написати свій асемблер, який буде
+автоматично викликати ці методи~\cite{fowlerInversionControlContainers}.
+
+Із плюсів \enquote{Interface Injection} можна відмітити:
+\begin{itemize}
+	\item домовленості про назви методів закладені в інтерфейс;
+	\item клас/об'єкт явно заявляє, що в нього можна впровадити залежність.
+\end{itemize}
+
+Із мінусів:
+\begin{itemize}
+	\item цей підхід є більш інвазивним, оскільки він сильно вторгається в код. Для
+		кожної залежності треба створювати окремий інтерфейс. Для складання компонентів
+		це дуже багато роботи~\cite{fowlerInversionControlContainers};
+	\item початковий стан об'єкта не готовий до роботи.
+\end{itemize}
+
+
+
+
+
+
+
+\subsection{Service Locator}
+
+Основна ідея Service Locator полягає в тому, щоб мати один об'єкт, який уміє
+діставати всі серсіси, що можуть знадобитись застосунку. Звісно, нам потрібно
+передавати locator в наші об'єкти, а тому вони будуть залежати від них, як
+показано на~\autoref{fig:locator}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    class/.style={draw, minimum width=3.2cm, minimum height=1cm,
+                  align=center, font=\small},
+    dep/.style={dashed, -{Straight Barb[length=3mm]}},
+    realize/.style={dashed, -{Triangle[open, length=4mm, width=4mm]}}
+]
+    \node[class] (locator) at (0, 3.5) {Service\\Locator};
+    \node[class] (storage) at (0, 0)
+        {\guillemotleft interface\guillemotright\\ \textbf{BookStorage}};
+    \node[class] (impl) at (0, -3.5) {BookStorageImpl};
+    \node[class] (lister) at (-5.5, 0) {BookLister};
+    \node[class] (assembler) at (5.5, 0) {Assembler};
+
+    \draw[dep] (lister.north) to[out=90, in=180] (locator.west);
+    \draw[dep] (lister.east) -- (storage.west);
+    \draw[dep] (locator.south) -- (storage.north);
+    \draw[dep] (assembler.north) to[out=90, in=0] (locator.east);
+    \draw[dep] (assembler.west) -- (storage.east);
+    \draw[dep] (assembler.south) to[out=-90, in=0] (impl.east);
+    \draw[realize] (impl.north) -- (storage.south);
+
+    \node[font=\footnotesize, anchor=south west]
+        at ([xshift=0.4cm, yshift=0.1cm]impl.east)
+        {\guillemotleft creates\guillemotright};
+\end{tikzpicture}
+
+\caption{Залежності при використанні Service Locator}
+\label{fig:locator}
+\end{figure}
+
+
+Для початку роботи з locator нам потрібно його створити як singletone реєстр,
+що показано на~\autoref{lst:locator-init}.
+
+\begin{listing}[H]
+	\caption{Створення ServiceLocator}
+	\label{lst:locator-init}
+	\begin{minted}{Go}
+type ServiceLocator struct {
+	bookStorage BookStorage
+}
+func (s ServiceLocator) bookStorage() BookStorage {
+	return s.bookStorage
+}
+
+var slInstance *ServiceLocator
+var slOnce sync.Once
+
+func ServiceLocatorNew() *ServiceLocator {
+    slOnce.Do(func() {
+		panic("ServiceLocator is not configuried yet")
+    })
+
+    return slInstance
+}
+
+func ServiceLocatorLoad(storage BookStorage) {
+    slOnce.Do(func() {
+        slInstance = &ServiceLocator{ bookStorage: storage }
+    })
+}
+	\end{minted}
+\end{listing}
+
+І тепер ми можемо використати ServiceLocator для отримання storage в лістері, що
+показано на~\autoref{lst:locator-use}
+
+\begin{listing}[H]
+	\caption{Використання ServiceLocator}
+	\label{lst:locator-use}
+	\begin{minted}{Go}
+type BookLister struct {
+	storage BookStorage
+}
+
+func BookListerNew() BookLister {
+	return BookLister{ 
+		storage: ServiceLocatorNew().bookStorage(), 
+	}
+}
+
+func assembler() {
+	ServiceLocatorLoad(ColonBookStorageNew("storage.csv"))
+	lister := BookListerNew()
+	
+	...
+}
+	\end{minted}
+\end{listing}
+
+Таким чином, тепер \enquote{BookLister} залежить від інтерфейсу
+\enquote{BookStorage} та від \enquote{ServiceLocator}. Тепер ми можемо швидко
+конфігурувати всі залежності для нашого застосунку з одного місця.
+
+Звичайно, замість використання одного глобального локатора ми можемо створити
+декілька, кожен з яких буде відповідати своїм вимогам. А також ми можемо
+створити динамічно конфігуровані локатори.
+
+В тому числі нічого нам не заважає використати ServiceLocator разом з
+Dependency Injection~\cite{fowlerInversionControlContainers}.
+
+Деякі автори вважають паттерн Service Locator анти-паттерном та закликають
+уникати його використання.
+
+Головна проблема з Service Locator полягає в тому, що він приховує залежності
+класу, що приводить до помилок під час виконання коду, в runtime, замість
+помилок під час компіляції, які відловити набагато простіше. Також він
+ускладнює підтримку коду, оскільки ми можемо не зрозуміти що внесли зміну, яка
+щось зламає~\cite{seemannServiceLocatorAntiPattern}.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 % \begin{itemize}
 % 	\item first;
